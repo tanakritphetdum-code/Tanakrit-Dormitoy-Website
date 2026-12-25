@@ -5149,6 +5149,49 @@ let bookingSearchTerm = '';
 let cachedBookings = [];
 const DEFAULT_BOOKINGS = [];
 
+const BOOKING_NOTIFY_EMAIL = 'Tanakritphetdum@gmail.com';
+
+// ส่งอีเมลแจ้งเตือนผู้จัดการหอพักผ่าน FormSubmit AJAX API (non-blocking)
+async function sendBookingEmailNotification(booking) {
+  const submittedAt = new Date(booking.created_at || Date.now()).toLocaleString('th-TH', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit'
+  });
+
+  const payload = {
+    _subject: `🏠 แจ้งเตือนการจองห้องพักใหม่ (${booking.id}) — ${booking.full_name}`,
+    _template: 'table',
+    _captcha: 'false',
+    'รหัสการจอง': booking.id || '-',
+    'ชื่อ-นามสกุล': booking.full_name || '-',
+    'เบอร์โทรศัพท์': booking.phone || '-',
+    'Line ID': booking.line_id || '-',
+    'อาคารและห้องพักที่สนใจ': booking.room_type || '-',
+    'เลือกอาคารที่ต้องการ': booking.preferred_floor || 'เลือกอาคารใดก็ได้ (ตามห้องว่าง)',
+    'วันที่คาดว่าจะเข้าพัก': fmtDate(booking.expected_check_in),
+    'ข้อความเพิ่มเติม': booking.notes || '-',
+    'เวลาที่ส่งข้อมูล': submittedAt
+  };
+
+  const res = await fetch(`https://formsubmit.co/ajax/${BOOKING_NOTIFY_EMAIL}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json'
+    },
+    body: JSON.stringify(payload)
+  });
+
+  if (!res.ok) {
+    throw new Error(`FormSubmit HTTP ${res.status}`);
+  }
+  return res.json();
+}
+
 // ฟังก์ชันเปิด Modal จองห้องพักจากหน้า Landing Page (เรียกใช้งานได้แบบ Public)
 function openBookingModal(preselectedType = '') {
   const body = `
@@ -5240,8 +5283,7 @@ function openBookingModal(preselectedType = '') {
       submitBtn.textContent = 'กำลังส่งข้อมูล...';
 
       const bookingId = 'BK-' + Math.floor(1000 + Math.random() * 9000);
-
-      const { error } = await supabase.from('bookings').insert([{
+      const bookingRecord = {
         id: bookingId,
         full_name: name,
         phone,
@@ -5252,7 +5294,9 @@ function openBookingModal(preselectedType = '') {
         notes,
         status: 'pending',
         created_at: new Date().toISOString()
-      }]);
+      };
+
+      const { error } = await supabase.from('bookings').insert([bookingRecord]);
 
       if (error) {
         console.error('Booking save error:', error);
@@ -5261,6 +5305,11 @@ function openBookingModal(preselectedType = '') {
         submitBtn.textContent = '🚀 ส่งข้อมูลจองห้องพัก';
         return;
       }
+
+      // ส่งอีเมลแจ้งเตือนผู้ดูแลหอพักแบบไม่บล็อกการแสดงหน้าต่างยืนยันการจอง
+      sendBookingEmailNotification(bookingRecord).catch((mailErr) => {
+        console.warn('Booking email notification error:', mailErr);
+      });
 
       closeModal();
       if (document.getElementById('bookings-tbody')) {
