@@ -5270,7 +5270,9 @@ function openBookingModal(preselectedType = '') {
       const phone = document.getElementById('bk-phone').value.trim();
       const line = document.getElementById('bk-line').value.trim();
       const type = document.getElementById('bk-type').value;
-      const floor = document.getElementById('bk-floor').value || null;
+      const floorText = document.getElementById('bk-floor').value;
+      const floorMap = { 'ธนกฤษฎ์': 1, 'กิ่งเพชร': 2, 'ใต้บ้าน': 3 };
+      const preferredFloorInt = floorMap[floorText] || (Number.isInteger(Number(floorText)) && floorText ? Number(floorText) : null);
       const date = document.getElementById('bk-date').value;
       const notes = document.getElementById('bk-notes').value.trim();
 
@@ -5289,7 +5291,7 @@ function openBookingModal(preselectedType = '') {
         phone,
         line_id: line,
         room_type: type,
-        preferred_floor: floor,
+        preferred_floor: preferredFloorInt,
         expected_check_in: date,
         notes,
         status: 'pending',
@@ -5307,7 +5309,10 @@ function openBookingModal(preselectedType = '') {
       }
 
       // ส่งอีเมลแจ้งเตือนผู้ดูแลหอพักแบบไม่บล็อกการแสดงหน้าต่างยืนยันการจอง
-      sendBookingEmailNotification(bookingRecord).catch((mailErr) => {
+      sendBookingEmailNotification({
+        ...bookingRecord,
+        preferred_floor: floorText || 'เลือกอาคารใดก็ได้'
+      }).catch((mailErr) => {
         console.warn('Booking email notification error:', mailErr);
       });
 
@@ -5517,8 +5522,10 @@ async function loadBookingsData() {
     return;
   }
 
+  const floorNames = { 1: 'อาคาร ธนกฤษฎ์', 2: 'อาคาร กิ่งเพชร', 3: 'อาคาร ใต้บ้าน' };
   let html = '';
   filtered.forEach(b => {
+    const preferredFloorLabel = b.preferred_floor ? (floorNames[Number(b.preferred_floor)] || b.preferred_floor) : '';
     let statusPill = '';
     if (b.status === 'pending') {
       statusPill = `<span class="smoky-status-pill pill-amber">⏳ รอติดต่อกลับ</span>`;
@@ -5549,7 +5556,7 @@ async function loadBookingsData() {
           <span class="smoky-cat-pill">
             ${b.room_type}
           </span>
-          ${b.preferred_floor ? `<div style="font-size: 0.72rem; color: rgba(255,255,255,0.42); margin-top: 4px;">ความต้องการ: ${b.preferred_floor}</div>` : ''}
+          ${preferredFloorLabel ? `<div style="font-size: 0.72rem; color: rgba(255,255,255,0.42); margin-top: 4px;">ความต้องการ: ${preferredFloorLabel}</div>` : ''}
         </td>
         <td>
           <div style="font-size: 0.85rem; color: rgba(255,255,255,0.85); font-weight: 600;">
