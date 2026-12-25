@@ -22,7 +22,7 @@ export async function renderSettingsView() {
       <!-- 1. Header Card (Smoky Glass) -->
       <div class="smoky-card" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
         <div style="display: flex; align-items: center; gap: 14px;">
-          <div style="width: 44px; height: 44px; border-radius: 12px; background: rgba(59,130,246,0.18); border: 1px solid rgba(59,130,246,0.32); display: flex; align-items: center; justify-content: center; color: #3B82F6;">
+          <div style="width: 44px; height: 44px; flex-shrink: 0; border-radius: 12px; background: rgba(59,130,246,0.18); border: 1px solid rgba(59,130,246,0.32); display: flex; align-items: center; justify-content: center; color: #3B82F6;">
             ${ic('gear')}
           </div>
           <div>
@@ -219,8 +219,8 @@ export async function renderSettingsView() {
                 <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #34D399; box-shadow: 0 0 10px #34D399;"></span>
                 <h4 style="font-size: 0.95rem; font-weight: 700; color: #ffffff; margin: 0;">เชื่อมต่อฐานข้อมูล Supabase Cloud Live Production</h4>
               </div>
-              <p class="smoky-meta-label" style="font-size: 0.80rem; margin: 4px 0 0 0;">
-                Endpoint: <span style="font-family: monospace; color: #60A5FA;">https://ewvqgccmyxpwnhjzagye.supabase.co</span> (3 อาคาร 17 ห้อง)
+              <p class="smoky-meta-label" style="font-size: 0.80rem; margin: 4px 0 0 0; word-break: break-all;">
+                Endpoint: <span style="font-family: monospace; color: #60A5FA; word-break: break-all;">https://ewvqgccmyxpwnhjzagye.supabase.co</span> (3 อาคาร 17 ห้อง)
               </p>
             </div>
             <button type="button" class="smoky-round-glass-btn" id="btn-reset-db" style="width: auto; height: 34px; padding: 0 14px; border-radius: 9999px; font-size: 0.78rem; gap: 5px; color: #34D399; border-color: rgba(52, 211, 153, 0.3); background: rgba(52, 211, 153, 0.08);">

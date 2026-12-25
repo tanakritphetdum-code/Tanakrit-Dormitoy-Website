@@ -239,9 +239,12 @@ async function loadUsersData() {
           <small style="color: rgba(255,255,255,0.4); font-size: 0.72rem;">${u.email && u.email !== '-' ? u.email : ''}</small>
         </td>
         <td>
-          <span style="font-family: monospace; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); padding: 4px 8px; border-radius: 6px; font-size: 0.82rem; color: rgba(255,255,255,0.85);">
-            ${u.password}
-          </span>
+          <div style="display: inline-flex; align-items: center; gap: 6px;">
+            <span class="user-pwd-mask" data-masked="true" style="font-family: monospace; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); padding: 4px 8px; border-radius: 6px; font-size: 0.82rem; color: rgba(255,255,255,0.85); letter-spacing: 0.08em;">••••••••</span>
+            <button type="button" class="smoky-round-glass-btn btn-toggle-pwd" data-user-id="${u.id}" title="แสดง/ซ่อนรหัสผ่าน" aria-label="แสดง/ซ่อนรหัสผ่าน" style="width: 28px; height: 28px; border-radius: 6px; padding: 0; flex-shrink: 0; color: rgba(255,255,255,0.65);">
+              ${ic('eye')}
+            </button>
+          </div>
         </td>
         <td>${statusPill}</td>
         <td style="text-align: right;">
@@ -266,6 +269,29 @@ async function loadUsersData() {
   tbody.innerHTML = html;
 
   // Bind Row Buttons
+  tbody.querySelectorAll('.btn-toggle-pwd').forEach(btn => {
+    btn.onclick = () => {
+      const id = btn.getAttribute('data-user-id');
+      const target = users.find(x => x.id === id);
+      const maskEl = btn.parentElement ? btn.parentElement.querySelector('.user-pwd-mask') : null;
+      if (!target || !maskEl) return;
+      const isMasked = maskEl.getAttribute('data-masked') === 'true';
+      if (isMasked) {
+        maskEl.textContent = target.password || '';
+        maskEl.setAttribute('data-masked', 'false');
+        maskEl.style.letterSpacing = 'normal';
+        btn.innerHTML = ic('eyeOff');
+        btn.title = 'ซ่อนรหัสผ่าน';
+      } else {
+        maskEl.textContent = '••••••••';
+        maskEl.setAttribute('data-masked', 'true');
+        maskEl.style.letterSpacing = '0.08em';
+        btn.innerHTML = ic('eye');
+        btn.title = 'แสดงรหัสผ่าน';
+      }
+    };
+  });
+
   tbody.querySelectorAll('.btn-edit-user').forEach(btn => {
     btn.onclick = () => {
       const id = btn.getAttribute('data-user-id');

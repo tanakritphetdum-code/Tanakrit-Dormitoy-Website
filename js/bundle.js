@@ -442,6 +442,273 @@ const supabase = {
 };
 
 
+/* ========== js/realtime.js ========== */
+// js/realtime.js
+// ระบบซิงก์ข้อมูลสดแบบ Realtime WebSocket ผ่าน Supabase Cloud
+// อัปเดตข้อมูลบนหน้าจอทันทีเมื่อมีการเปลี่ยนแปลงในฐานข้อมูล โดยไม่ต้องกดรีเฟรช F5
+
+
+let socket = null;
+let heartbeatInterval = null;
+let reconnectTimer = null;
+let refCounter = 0;
+let isConnected = false;
+let registeredListeners = [];
+
+// เสียงแจ้งเตือนนุ่มนวลผ่าน Web Audio API (ไม่ต้องพึ่งพาไฟล์ภายนอก)
+function playChime() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    // คอร์ดคู่เสียงน่ารักสองจังหวะ (D5 -> A5)
+    osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.12);
+    gain.gain.setValueAtTime(0.06, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.3);
+  } catch (_) {}
+}
+
+// อัปเดตสถานะป้ายไฟ Realtime บน Topbar
+function updateStatusUI(status) {
+  const pill = document.getElementById('realtime-status-pill');
+  const text = document.getElementById('realtime-status-text');
+  if (!pill || !text) return;
+
+  if (status === 'connected') {
+    pill.style.background = 'rgba(52, 211, 153, 0.12)';
+    pill.style.borderColor = 'rgba(52, 211, 153, 0.35)';
+    pill.style.color = '#34D399';
+    pill.innerHTML = `
+      <span style="width: 7px; height: 7px; border-radius: 50%; background: #34D399; box-shadow: 0 0 8px #34D399; display: inline-block;"></span>
+      <span id="realtime-status-text">Realtime Live</span>
+    `;
+    pill.title = 'เชื่อมต่อสดแบบ WebSocket สำเร็จ: ข้อมูลจะอัปเดตบนหน้าจอทันทีเมื่อมีความเคลื่อนไหว';
+  } else if (status === 'connecting') {
+    pill.style.background = 'rgba(245, 158, 11, 0.12)';
+    pill.style.borderColor = 'rgba(245, 158, 11, 0.35)';
+    pill.style.color = '#F59E0B';
+    pill.innerHTML = `
+      <span style="width: 7px; height: 7px; border-radius: 50%; background: #F59E0B; display: inline-block;"></span>
+      <span id="realtime-status-text">กำลังเชื่อมต่อสด...</span>
+    `;
+    pill.title = 'กำลังเชื่อมต่อ WebSocket กับ Supabase Cloud...';
+  } else {
+    pill.style.background = 'rgba(255, 255, 255, 0.05)';
+    pill.style.borderColor = 'rgba(255, 255, 255, 0.12)';
+    pill.style.color = 'rgba(255, 255, 255, 0.5)';
+    pill.innerHTML = `
+      <span style="width: 7px; height: 7px; border-radius: 50%; background: rgba(255, 255, 255, 0.3); display: inline-block;"></span>
+      <span id="realtime-status-text">ออฟไลน์</span>
+    `;
+    pill.title = 'ไม่ได้เชื่อมต่อ WebSocket (ใช้ระบบ REST API ปกติ)';
+  }
+}
+
+// ตัวหน่วงเวลาสำหรับการรีเฟรชหน้าจอ (Debounce) ป้องกันหน้าจอกระพริบถี่
+let refreshDebounceTimer = null;
+function triggerSmartRefresh(tableName) {
+  clearTimeout(refreshDebounceTimer);
+  refreshDebounceTimer = setTimeout(() => {
+    const currentView = window.currentAppView || 'dashboard';
+
+    // 1. ถ้าอยู่หน้า Dashboard ให้ดึงข้อมูลมาอัปเดตการ์ดตัวเลขและทีมงานทันที
+    if (currentView === 'dashboard' && typeof window.initStaffDashboard === 'function') {
+      window.initStaffDashboard();
+    }
+
+    // 2. ถ้าอยู่หน้าจอที่ตรงกับตารางที่มีการเปลี่ยนแปลง ให้รีเฟรชหน้าจอนั้นทันที
+    if (tableName === 'rooms' && currentView === 'rooms') {
+      if (typeof window.reloadRoomsData === 'function') {
+        window.reloadRoomsData();
+        return;
+      }
+    }
+    if (typeof window.switchView === 'function') {
+      if (tableName === 'rooms' && currentView === 'rooms') {
+        window.switchView('rooms');
+      } else if ((tableName === 'meter_readings' || tableName === 'bills') && currentView === 'utilities') {
+        window.switchView('utilities');
+      } else if (tableName === 'maintenance' && currentView === 'maintenance') {
+        window.switchView('maintenance');
+      } else if (tableName === 'parcels' && currentView === 'parcels') {
+        window.switchView('parcels');
+      } else if (tableName === 'bookings' && (currentView === 'bookings' || currentView === 'deals')) {
+        window.switchView('bookings');
+      } else if (tableName === 'announcements' && currentView === 'announcements') {
+        window.switchView('announcements');
+      } else if (tableName === 'tenants' && currentView === 'tenants') {
+        window.switchView('tenants');
+      } else if (tableName === 'users' && currentView === 'users') {
+        window.switchView('users');
+      }
+    }
+  }, 250);
+}
+
+// ประมวลผลข้อความที่ถูกส่งมาจาก Supabase Realtime
+function handlePostgresChanges(payload) {
+  if (!payload || !payload.data) return;
+
+  const data = payload.data;
+  const table = data.table;
+  const type = data.type; // 'INSERT', 'UPDATE', 'DELETE'
+  const record = data.record || {};
+  const oldRecord = data.old_record || {};
+
+  console.info(`[Supabase Realtime] ${type} on table: ${table}`, record);
+
+  // แจ้งเตือน Toast และเสียงเตือนตามเหตุการณ์สำคัญ
+  if (table === 'bookings' && type === 'INSERT') {
+    playChime();
+    toast(`🔔 คำขอจองห้องใหม่: ${record.name || 'ผู้สนใจเช่า'} (ห้อง ${record.room_number || ''})`, 'info');
+  } else if (table === 'maintenance') {
+    if (type === 'INSERT') {
+      playChime();
+      toast(`🛠️ แจ้งซ่อมใหม่: ห้อง ${record.room_number || ''} — ${record.category || 'อุปกรณ์ชำรุด'}`, 'warning');
+    } else if (type === 'UPDATE' && oldRecord.status !== record.status) {
+      toast(`🛠️ งานซ่อมห้อง ${record.room_number || ''}: ปรับสถานะเป็น "${record.status}"`, 'info');
+    }
+  } else if (table === 'meter_readings' || table === 'bills') {
+    if (type === 'UPDATE' && record.status === 'verifying') {
+      playChime();
+      toast(`💰 ผู้พักอัปโหลดสลิปชำระเงินใหม่: ห้อง ${record.room_number || ''}`, 'info');
+    } else if (type === 'UPDATE' && record.status === 'paid' && oldRecord.status !== 'paid') {
+      playChime();
+      toast(`✅ อนุมัติการชำระเงินบิลห้อง ${record.room_number || ''} สำเร็จ`, 'success');
+    }
+  } else if (table === 'parcels' && type === 'INSERT') {
+    playChime();
+    toast(`📦 มีพัสดุมาส่งใหม่: ห้อง ${record.room_number || ''} (${record.carrier || 'พัสดุ'})`, 'info');
+  } else if (table === 'rooms' && type === 'UPDATE' && oldRecord.status !== record.status) {
+    const statusLabelMap = { vacant: 'ห้องว่างพร้อมอยู่', occupied: 'มีผู้พักอาศัย', maintenance: 'ปิดปรับปรุง / ซ่อมบำรุง' };
+    const statusText = statusLabelMap[record.status] || record.status;
+    toast(`🚪 สถานะห้อง ${record.number || record.room_number || ''} เปลี่ยนเป็น: ${statusText}`, 'info');
+  } else if (table === 'announcements' && type === 'INSERT') {
+    playChime();
+    toast(`📢 มีประกาศข่าวสารใหม่: ${record.title || ''}`, 'info');
+  }
+
+  // เรียกใช้ตัวแทนรีเฟรชหน้าจออัตโนมัติ
+  triggerSmartRefresh(table);
+
+  // แจ้งผู้ฟังแบบกำหนดเอง (Custom Listeners)
+  registeredListeners.forEach(fn => {
+    try {
+      fn({ table, type, record, oldRecord });
+    } catch (e) {
+      console.warn('Listener callback error:', e);
+    }
+  });
+}
+
+// เริ่มการเชื่อมต่อ WebSocket
+function initRealtime() {
+  if (typeof window === 'undefined' || !window.WebSocket) return;
+  if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
+    return;
+  }
+
+  updateStatusUI('connecting');
+
+  // Supabase Realtime Phoenix WebSocket endpoint
+  const wsUrl = `${SUPABASE_URL.replace('https://', 'wss://')}/realtime/v1/websocket?apikey=${SUPABASE_ANON_KEY}&vsn=1.0.0`;
+
+  try {
+    socket = new WebSocket(wsUrl);
+
+    socket.onopen = () => {
+      isConnected = true;
+      updateStatusUI('connected');
+      console.info('[Supabase Realtime] WebSocket Connected successfully!');
+
+      // ส่งคำสั่งเข้าร่วม (Join) ห้อง realtime:public และดักฟังการเปลี่ยนแปลงทุกตาราง
+      refCounter++;
+      const joinMsg = {
+        topic: 'realtime:public',
+        event: 'phx_join',
+        payload: {
+          config: {
+            postgres_changes: [
+              { event: '*', schema: 'public' }
+            ]
+          }
+        },
+        ref: String(refCounter)
+      };
+      socket.send(JSON.stringify(joinMsg));
+
+      // เริ่มส่ง Heartbeat ทุก 25 วินาทีเพื่อรักษาท่อการเชื่อมต่อ
+      clearInterval(heartbeatInterval);
+      heartbeatInterval = setInterval(() => {
+        if (socket && socket.readyState === WebSocket.OPEN) {
+          refCounter++;
+          socket.send(JSON.stringify({
+            topic: 'phoenix',
+            event: 'heartbeat',
+            payload: {},
+            ref: String(refCounter)
+          }));
+        }
+      }, 25000);
+    };
+
+    socket.onmessage = (event) => {
+      try {
+        const msg = JSON.parse(event.data);
+        if (msg.event === 'postgres_changes') {
+          handlePostgresChanges(msg.payload);
+        }
+      } catch (err) {
+        console.warn('[Supabase Realtime] Parse message warning:', err);
+      }
+    };
+
+    socket.onclose = () => {
+      isConnected = false;
+      clearInterval(heartbeatInterval);
+      updateStatusUI('disconnected');
+      console.warn('[Supabase Realtime] WebSocket disconnected. Auto-reconnecting in 4s...');
+
+      // หน่วงเวลาแล้วต่อใหม่อัตโนมัติ
+      clearTimeout(reconnectTimer);
+      reconnectTimer = setTimeout(() => {
+        initRealtime();
+      }, 4000);
+    };
+
+    socket.onerror = (err) => {
+      console.warn('[Supabase Realtime] WebSocket error:', err);
+      socket.close();
+    };
+
+  } catch (err) {
+    console.warn('[Supabase Realtime] Initialization warning:', err);
+    updateStatusUI('disconnected');
+  }
+}
+
+// ลงทะเบียนฟังก์ชันตรวจจับการเปลี่ยนแปลง
+function onRealtimeChange(callback) {
+  if (typeof callback === 'function') {
+    registeredListeners.push(callback);
+  }
+}
+
+// ผูกเข้ากับระดับ window เพื่อเรียกใช้ได้จากทุกหน้า
+if (typeof window !== 'undefined') {
+  window.initRealtime = initRealtime;
+  window.playChime = playChime;
+}
+
+
 /* ========== js/api.js ========== */
 // js/api.js
 // ระบบรวม SVG Icons, การแจ้งเตือน Toast และระบบ Modal กลาง
@@ -474,6 +741,8 @@ const ICONS = {
   key: '<path d="M21 2l-2 2m-1.5 1.5L16 7l-1.5-1.5-3 3 1.5 1.5-2 2-1.5-1.5-3 3 1.5 1.5-2 2-1.5-1.5L2 19v3h3l1.5-1.5-1.5-1.5 2-2 1.5 1.5 3-3-1.5-1.5 2-2 1.5 1.5 3-3-1.5-1.5L19 4l2-2z"/>',
   trash: '<polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
   eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
+  eyeOff: '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>',
+  logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',
   image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>',
   calendar: '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
   shoppingBag: '<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/>',
@@ -3607,6 +3876,7 @@ let tenantBuildingFilter = 'all';
 let tenantSearchTerm = '';
 let tenantSortBy = 'room_asc';
 let cachedTenants = [];
+let cachedRooms = [];
 
 // ข้อมูลรายชื่อผู้พักอาศัยเริ่มต้น (ว่างเปล่าเมื่อไม่มีข้อมูลในฐานข้อมูลจริง)
 const DEFAULT_TENANTS = [];
@@ -3635,7 +3905,13 @@ async function fetchTenantsList() {
   }
 
   try {
-    const { data, error } = await supabase.from('tenants').select('*').order('room', { ascending: true });
+    const [{ data, error }, { data: roomsData, error: roomsError }] = await Promise.all([
+      supabase.from('tenants').select('*').order('room', { ascending: true }),
+      supabase.from('rooms').select('*').order('room_number', { ascending: true })
+    ]);
+    if (!roomsError && Array.isArray(roomsData)) {
+      cachedRooms = roomsData;
+    }
     if (!error && Array.isArray(data)) {
       // ทำการแมปข้อมูลที่ได้จาก Supabase ตรงตามจริง
       const mapped = data.map(dbItem => {
@@ -3720,7 +3996,7 @@ async function renderTenantsView() {
           <!-- ปุ่มเพิ่มผู้พักใหม่ -->
           <button class="smoky-round-glass-btn" id="btn-open-add-tenant" style="width: auto; border-radius: 9999px; padding: 0 18px; height: 38px; background: #3B82F6; color: #ffffff; border: 1px solid rgba(59,130,246,0.5); box-shadow: 0 0 20px rgba(59,130,246,0.4); font-size: 0.82rem; font-weight: 600; gap: 6px;">
             ${ic('plus')}
-            <span>+ ลงทะเบียนผู้พักใหม่</span>
+            <span>ลงทะเบียนผู้พักใหม่</span>
           </button>
         </div>
       </div>
@@ -3728,39 +4004,39 @@ async function renderTenantsView() {
       <!-- 2. KPI Summary Stat Tiles (Smoky Glass 4 Tiles) -->
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px;" id="tenants-kpi-grid">
         <div class="smoky-tile">
-          <div style="display: flex; justify-content: space-between; align-items: center;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
             <span class="smoky-meta-label">ผู้พักอาศัยปัจจุบัน</span>
-            <span class="smoky-delta-pos" style="background: rgba(59, 130, 246, 0.15); color: #60A5FA;">กำลังพัก</span>
+            <span class="smoky-delta-pos" style="background: rgba(59, 130, 246, 0.15); color: #60A5FA; white-space: nowrap; flex-shrink: 0;">กำลังพัก</span>
           </div>
-          <div class="smoky-kpi-num" style="margin-top: 8px; color: #ffffff;" id="kpi-total-tenants">11 คน</div>
+          <div class="smoky-kpi-num" style="margin-top: 8px; color: #ffffff;" id="kpi-total-tenants">0 คน</div>
           <div class="smoky-kpi-sub" id="kpi-total-tenants-sub">จากห้องพักทั้งหมด 17 ห้อง (3 อาคาร)</div>
         </div>
 
         <div class="smoky-tile">
-          <div style="display: flex; justify-content: space-between; align-items: center;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
             <span class="smoky-meta-label">อัตราการเข้าพัก (Occupancy)</span>
-            <span class="smoky-delta-pos">เป้าหมาย &gt; 70%</span>
+            <span class="smoky-delta-pos" style="white-space: nowrap; flex-shrink: 0;">เป้าหมาย &gt; 70%</span>
           </div>
-          <div class="smoky-kpi-num" style="margin-top: 8px; color: #34D399;" id="kpi-occupancy-rate">65%</div>
-          <div class="smoky-kpi-sub">ธนกฤษฎ์ 6 • กิ่งเพชร 3 • ใต้บ้าน 2</div>
+          <div class="smoky-kpi-num" style="margin-top: 8px; color: #34D399;" id="kpi-occupancy-rate">0%</div>
+          <div class="smoky-kpi-sub" id="kpi-occupancy-sub">ธนกฤษฎ์ 0 · กิ่งเพชร 0 · ใต้บ้าน 0</div>
         </div>
 
         <div class="smoky-tile">
-          <div style="display: flex; justify-content: space-between; align-items: center;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
             <span class="smoky-meta-label">ห้องว่างพร้อมเข้าพัก</span>
-            <span class="smoky-delta-pos" style="background: rgba(16, 185, 129, 0.15); color: #34D399;">ว่างพร้อมเช่า</span>
+            <span class="smoky-delta-pos" style="background: rgba(16, 185, 129, 0.15); color: #34D399; white-space: nowrap; flex-shrink: 0;">ว่างพร้อมเช่า</span>
           </div>
-          <div class="smoky-kpi-num" style="margin-top: 8px; color: #10B981;" id="kpi-vacant-rooms">5 ห้อง</div>
-          <div class="smoky-kpi-sub">108, 109, 204, 205, B03</div>
+          <div class="smoky-kpi-num" style="margin-top: 8px; color: #10B981;" id="kpi-vacant-rooms">0 ห้อง</div>
+          <div class="smoky-kpi-sub" id="kpi-vacant-sub">กำลังโหลดรายการห้องว่าง...</div>
         </div>
 
         <div class="smoky-tile">
-          <div style="display: flex; justify-content: space-between; align-items: center;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
             <span class="smoky-meta-label">ปรับปรุงห้อง / รอเข้าพัก</span>
-            <span class="smoky-delta-neg" style="background: rgba(245, 158, 11, 0.15); color: #FBBF24;">ซ่อมบำรุง</span>
+            <span class="smoky-delta-neg" style="background: rgba(245, 158, 11, 0.15); color: #FBBF24; white-space: nowrap; flex-shrink: 0;">ซ่อมบำรุง</span>
           </div>
-          <div class="smoky-kpi-num" style="margin-top: 8px; color: #FBBF24;" id="kpi-maint-rooms">1 ห้อง</div>
-          <div class="smoky-kpi-sub">ห้อง 107 (กำลังตรวจเช็กแอร์)</div>
+          <div class="smoky-kpi-num" style="margin-top: 8px; color: #FBBF24;" id="kpi-maint-rooms">0 ห้อง</div>
+          <div class="smoky-kpi-sub" id="kpi-maint-sub">ไม่มีห้องอยู่ระหว่างซ่อมบำรุง</div>
         </div>
       </div>
 
@@ -3800,25 +4076,23 @@ async function renderTenantsView() {
       </div>
 
       <!-- 4. Modern Smoky Frosted Glass Tenants Table -->
-      <div class="smoky-card" style="padding: 0; overflow: hidden;">
-        <div class="smoky-table-wrap">
-          <table class="smoky-table">
-            <thead>
-              <tr>
-                <th style="padding-left: 24px; min-width: 220px;">ผู้พักอาศัย (Tenant)</th>
-                <th style="min-width: 170px;">ห้องพัก & อาคาร</th>
-                <th style="min-width: 180px;">ช่องทางติดต่อ</th>
-                <th style="min-width: 170px;">วันเข้าพัก & ระยะสัญญา</th>
-                <th style="min-width: 120px; text-align: right;">ค่าเช่า/เดือน</th>
-                <th style="min-width: 120px; text-align: center;">สถานะ</th>
-                <th style="padding-right: 24px; text-align: right; min-width: 160px;">การจัดการ</th>
-              </tr>
-            </thead>
-            <tbody id="tenants-table-body">
-              <!-- Render rows dynamically -->
-            </tbody>
-          </table>
-        </div>
+      <div class="smoky-table-wrap">
+        <table class="smoky-table">
+          <thead>
+            <tr>
+              <th style="padding-left: 24px; min-width: 220px;">ผู้พักอาศัย (Tenant)</th>
+              <th style="min-width: 170px;">ห้องพัก & อาคาร</th>
+              <th style="min-width: 180px;">ช่องทางติดต่อ</th>
+              <th style="min-width: 170px;">วันเข้าพัก & ระยะสัญญา</th>
+              <th style="min-width: 120px; text-align: right;">ค่าเช่า/เดือน</th>
+              <th style="min-width: 120px; text-align: center;">สถานะ</th>
+              <th style="padding-right: 24px; text-align: right; min-width: 160px;">การจัดการ</th>
+            </tr>
+          </thead>
+          <tbody id="tenants-table-body">
+            <!-- Render rows dynamically -->
+          </tbody>
+        </table>
       </div>
 
     </div>
@@ -4033,23 +4307,88 @@ function renderTenantsTable() {
   });
 }
 
-// อัปเดตตัวเลขสรุป 4 KPI Tiles
-function updateTenantsKPI(tenants) {
+// อัปเดตตัวเลขสรุป 4 KPI Tiles แบบเรียลไทม์จาก tenants และ rooms
+function updateTenantsKPI(tenants, rooms = cachedRooms) {
   const totalEl = document.getElementById('kpi-total-tenants');
+  const totalSubEl = document.getElementById('kpi-total-tenants-sub');
   const occEl = document.getElementById('kpi-occupancy-rate');
+  const occSubEl = document.getElementById('kpi-occupancy-sub');
   const vacEl = document.getElementById('kpi-vacant-rooms');
+  const vacSubEl = document.getElementById('kpi-vacant-sub');
+  const maintEl = document.getElementById('kpi-maint-rooms');
+  const maintSubEl = document.getElementById('kpi-maint-sub');
 
   if (!totalEl || !occEl) return;
 
-  const totalTenants = tenants.length;
+  const activeTenants = (Array.isArray(tenants) ? tenants : []).filter(t => t.status !== 'terminated');
+  const roomsList = Array.isArray(rooms) ? rooms : [];
+  const totalRooms = roomsList.length > 0 ? roomsList.length : 17;
+
+  const totalTenants = activeTenants.length;
   totalEl.textContent = `${totalTenants} คน`;
+  if (totalSubEl) totalSubEl.textContent = `จากห้องพักทั้งหมด ${totalRooms} ห้อง (3 อาคาร)`;
 
-  // อัตราการเข้าพักคิดจาก 17 ห้อง
-  const occPercent = Math.round((totalTenants / 17) * 100);
+  // อัปเดตตัวเลขบนปุ่มแท็บ "ทั้งหมด"
+  const allTabBtn = document.querySelector('#tenants-filter-tabs .smoky-seg-btn[data-filter="all"]');
+  if (allTabBtn) allTabBtn.textContent = `ทั้งหมด (${tenants.length})`;
+
+  // นับจำนวนผู้พักอาศัยแยกตาม 3 อาคาร
+  let tanakritCount = 0;
+  let kingCount = 0;
+  let ugCount = 0;
+  const occupiedSet = new Set();
+  activeTenants.forEach(t => {
+    const b = getBuildingInfo(t.room).name;
+    if (b === 'UnderGround') ugCount++;
+    else if (b === 'KingPhetch') kingCount++;
+    else tanakritCount++;
+    if (t.room) occupiedSet.add(String(t.room).trim().toUpperCase());
+  });
+  roomsList.forEach(r => {
+    if (r.status === 'occupied' && r.room_number) {
+      occupiedSet.add(String(r.room_number).trim().toUpperCase());
+    }
+  });
+
+  const occPercent = totalRooms > 0 ? Math.round((totalTenants / totalRooms) * 100) : 0;
   occEl.textContent = `${occPercent}%`;
+  if (occSubEl) {
+    occSubEl.textContent = `ธนกฤษฎ์ ${tanakritCount} · กิ่งเพชร ${kingCount} · ใต้บ้าน ${ugCount}`;
+  }
 
-  const vacantRoomsCount = Math.max(0, 17 - totalTenants - 1); // หัก 1 ห้องที่กำลังซ่อม (107)
-  if (vacEl) vacEl.textContent = `${vacantRoomsCount} ห้อง`;
+  // คำนวณห้องว่างและห้องซ่อมบำรุงจากตาราง rooms จริง (fallback จาก 17 ห้องมาตรฐาน)
+  const ALL_DEFAULT_ROOMS = ['101', '102', '103', '104', '105', '106', '107', '108', '109', '201', '202', '203', '204', '205', 'B01', 'B02', 'B03'];
+  let vacantNums = [];
+  let maintNums = [];
+
+  if (roomsList.length > 0) {
+    vacantNums = roomsList
+      .filter(r => r.status === 'vacant' && !occupiedSet.has(String(r.room_number || '').trim().toUpperCase()))
+      .map(r => String(r.room_number).trim());
+    maintNums = roomsList
+      .filter(r => r.status === 'maintenance')
+      .map(r => String(r.room_number).trim());
+  } else {
+    vacantNums = ALL_DEFAULT_ROOMS.filter(rm => !occupiedSet.has(rm));
+  }
+
+  if (vacEl) vacEl.textContent = `${vacantNums.length} ห้อง`;
+  if (vacSubEl) {
+    if (vacantNums.length === 0) {
+      vacSubEl.textContent = 'ไม่มีห้องว่างในขณะนี้';
+    } else if (vacantNums.length <= 6) {
+      vacSubEl.textContent = vacantNums.join(', ');
+    } else {
+      vacSubEl.textContent = `${vacantNums.slice(0, 6).join(', ')} และอีก ${vacantNums.length - 6} ห้อง`;
+    }
+  }
+
+  if (maintEl) maintEl.textContent = `${maintNums.length} ห้อง`;
+  if (maintSubEl) {
+    maintSubEl.textContent = maintNums.length > 0
+      ? `ห้อง ${maintNums.join(', ')}`
+      : 'ไม่มีห้องอยู่ระหว่างซ่อมบำรุง';
+  }
 }
 
 // ผูกการทำงาน Event Listeners สำหรับ Toolbar ด้านบน
@@ -4839,9 +5178,9 @@ function openBookingModal(preselectedType = '') {
         <div class="field">
           <label class="smoky-form-label" style="font-size: 0.84rem; display: block; margin-bottom: 6px;">อาคารและห้องพักที่สนใจ *</label>
           <select id="bk-type" class="smoky-glass-select" required style="width: 100%; height: 42px; border-radius: 8px;">
-            <option value="อาคาร ธนกฤษฎ์ (1,500 ฿)" ${preselectedType.includes('Tanakrit') || preselectedType.includes('ธนกฤษฎ์') ? 'selected' : ''}>อาคาร ธนกฤษฎ์ (ห้องพัดลม 28 ตร.ม. ห้องน้ำในตัว) 1,500 ฿/เดือน</option>
-            <option value="อาคาร กิ่งเพชร (1,500 ฿)" ${preselectedType.includes('KingPhetch') || preselectedType.includes('กิ่งเพชร') ? 'selected' : ''}>อาคาร กิ่งเพชร (ห้องพัดลม 28 ตร.ม. ห้องน้ำในตัว) 1,500 ฿/เดือน</option>
-            <option value="อาคาร ใต้บ้าน (800 ฿)" ${preselectedType.includes('UnderGround') || preselectedType.includes('ใต้บ้าน') ? 'selected' : ''}>อาคาร ใต้บ้าน (ห้องพัดลม 12 ตร.ม. ห้องน้ำรวม) 800 ฿/เดือน</option>
+            <option value="อาคาร ธนกฤษฎ์ (1,500 ฿)" ${preselectedType.includes('Tanakrit') || preselectedType.includes('ธนกฤษฎ์') ? 'selected' : ''}>อาคาร ธนกฤษฎ์ — 1,500 ฿/ด.</option>
+            <option value="อาคาร กิ่งเพชร (1,500 ฿)" ${preselectedType.includes('KingPhetch') || preselectedType.includes('กิ่งเพชร') ? 'selected' : ''}>อาคาร กิ่งเพชร — 1,500 ฿/ด.</option>
+            <option value="อาคาร ใต้บ้าน (800 ฿)" ${preselectedType.includes('UnderGround') || preselectedType.includes('ใต้บ้าน') ? 'selected' : ''}>อาคารใต้บ้าน — 800 ฿/ด.</option>
           </select>
         </div>
       </div>
@@ -8016,9 +8355,12 @@ async function loadUsersData() {
           <small style="color: rgba(255,255,255,0.4); font-size: 0.72rem;">${u.email && u.email !== '-' ? u.email : ''}</small>
         </td>
         <td>
-          <span style="font-family: monospace; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); padding: 4px 8px; border-radius: 6px; font-size: 0.82rem; color: rgba(255,255,255,0.85);">
-            ${u.password}
-          </span>
+          <div style="display: inline-flex; align-items: center; gap: 6px;">
+            <span class="user-pwd-mask" data-masked="true" style="font-family: monospace; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); padding: 4px 8px; border-radius: 6px; font-size: 0.82rem; color: rgba(255,255,255,0.85); letter-spacing: 0.08em;">••••••••</span>
+            <button type="button" class="smoky-round-glass-btn btn-toggle-pwd" data-user-id="${u.id}" title="แสดง/ซ่อนรหัสผ่าน" aria-label="แสดง/ซ่อนรหัสผ่าน" style="width: 28px; height: 28px; border-radius: 6px; padding: 0; flex-shrink: 0; color: rgba(255,255,255,0.65);">
+              ${ic('eye')}
+            </button>
+          </div>
         </td>
         <td>${statusPill}</td>
         <td style="text-align: right;">
@@ -8043,6 +8385,29 @@ async function loadUsersData() {
   tbody.innerHTML = html;
 
   // Bind Row Buttons
+  tbody.querySelectorAll('.btn-toggle-pwd').forEach(btn => {
+    btn.onclick = () => {
+      const id = btn.getAttribute('data-user-id');
+      const target = users.find(x => x.id === id);
+      const maskEl = btn.parentElement ? btn.parentElement.querySelector('.user-pwd-mask') : null;
+      if (!target || !maskEl) return;
+      const isMasked = maskEl.getAttribute('data-masked') === 'true';
+      if (isMasked) {
+        maskEl.textContent = target.password || '';
+        maskEl.setAttribute('data-masked', 'false');
+        maskEl.style.letterSpacing = 'normal';
+        btn.innerHTML = ic('eyeOff');
+        btn.title = 'ซ่อนรหัสผ่าน';
+      } else {
+        maskEl.textContent = '••••••••';
+        maskEl.setAttribute('data-masked', 'true');
+        maskEl.style.letterSpacing = '0.08em';
+        btn.innerHTML = ic('eye');
+        btn.title = 'แสดงรหัสผ่าน';
+      }
+    };
+  });
+
   tbody.querySelectorAll('.btn-edit-user').forEach(btn => {
     btn.onclick = () => {
       const id = btn.getAttribute('data-user-id');
@@ -8344,7 +8709,7 @@ async function renderSettingsView() {
       <!-- 1. Header Card (Smoky Glass) -->
       <div class="smoky-card" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
         <div style="display: flex; align-items: center; gap: 14px;">
-          <div style="width: 44px; height: 44px; border-radius: 12px; background: rgba(59,130,246,0.18); border: 1px solid rgba(59,130,246,0.32); display: flex; align-items: center; justify-content: center; color: #3B82F6;">
+          <div style="width: 44px; height: 44px; flex-shrink: 0; border-radius: 12px; background: rgba(59,130,246,0.18); border: 1px solid rgba(59,130,246,0.32); display: flex; align-items: center; justify-content: center; color: #3B82F6;">
             ${ic('gear')}
           </div>
           <div>
@@ -8541,8 +8906,8 @@ async function renderSettingsView() {
                 <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #34D399; box-shadow: 0 0 10px #34D399;"></span>
                 <h4 style="font-size: 0.95rem; font-weight: 700; color: #ffffff; margin: 0;">เชื่อมต่อฐานข้อมูล Supabase Cloud Live Production</h4>
               </div>
-              <p class="smoky-meta-label" style="font-size: 0.80rem; margin: 4px 0 0 0;">
-                Endpoint: <span style="font-family: monospace; color: #60A5FA;">https://ewvqgccmyxpwnhjzagye.supabase.co</span> (3 อาคาร 17 ห้อง)
+              <p class="smoky-meta-label" style="font-size: 0.80rem; margin: 4px 0 0 0; word-break: break-all;">
+                Endpoint: <span style="font-family: monospace; color: #60A5FA; word-break: break-all;">https://ewvqgccmyxpwnhjzagye.supabase.co</span> (3 อาคาร 17 ห้อง)
               </p>
             </div>
             <button type="button" class="smoky-round-glass-btn" id="btn-reset-db" style="width: auto; height: 34px; padding: 0 14px; border-radius: 9999px; font-size: 0.78rem; gap: 5px; color: #34D399; border-color: rgba(52, 211, 153, 0.3); background: rgba(52, 211, 153, 0.08);">
@@ -8859,14 +9224,14 @@ function renderStaffDashboard() {
         </div>
 
         <!-- 2. กล่องจัดการบัญชีผู้ใช้งาน (User Management Widget) -->
-        <div class="smoky-card" style="flex: 1; display: flex; flex-direction: column; justify-content: space-between;" id="card-users-widget">
+        <div class="smoky-card" style="display: flex; flex-direction: column; justify-content: flex-start; gap: 16px;" id="card-users-widget">
           <div>
-            <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
               <div>
                 <span class="smoky-meta-label">ระบบความปลอดภัย & สิทธิ์</span>
                 <h3 class="smoky-card-title" style="margin-top: 2px;">จัดการบัญชีผู้ใช้งาน (Users)</h3>
               </div>
-              <button class="smoky-round-glass-btn" style="width: auto; height: 32px; padding: 0 12px; border-radius: 9999px; font-size: 0.76rem; font-weight: 600; color: #60A5FA; gap: 4px;" onclick="window.switchView('users')" title="เปิดหน้าจัดการบัญชีผู้ใช้งานทั้งหมด">
+              <button class="smoky-round-glass-btn" style="width: auto; height: 32px; padding: 0 12px; border-radius: 9999px; font-size: 0.76rem; font-weight: 600; color: #60A5FA; gap: 4px; white-space: nowrap; flex-shrink: 0;" onclick="window.switchView('users')" title="เปิดหน้าจัดการบัญชีผู้ใช้งานทั้งหมด">
                 <span>จัดการทั้งหมด</span>
                 <svg class="icon" viewBox="0 0 24 24" style="width: 13px; height: 13px;"><polyline points="9 18 15 12 9 6"/></svg>
               </button>
@@ -8907,11 +9272,11 @@ function renderStaffDashboard() {
           </div>
 
           <!-- Bottom Action Buttons -->
-          <div style="margin-top: 16px; display: flex; gap: 8px;">
-            <button class="smoky-pill-btn" onclick="window.switchView('users')" style="flex: 1; justify-content: center; background: rgba(59,130,246,0.18); border-color: rgba(59,130,246,0.35); color: #60A5FA; font-weight: 600; font-size: 0.80rem;">
+          <div style="display: flex; gap: 8px; align-items: center;">
+            <button class="smoky-pill-btn" onclick="window.switchView('users')" style="flex: 1; height: 38px; border-radius: 10px; padding: 0 14px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; background: rgba(59,130,246,0.18); border-color: rgba(59,130,246,0.35); color: #60A5FA; font-weight: 600; font-size: 0.80rem;">
               ${ic('users')} จัดการบัญชีผู้ใช้ทั้งหมด
             </button>
-            <button class="smoky-pill-btn" onclick="window.switchView('users'); setTimeout(() => document.getElementById('btn-add-user')?.click(), 150);" style="justify-content: center; background: #3B82F6; color: #fff; font-weight: 600; font-size: 0.80rem; padding: 0 14px;" title="เพิ่มบัญชีผู้ใช้ใหม่">
+            <button class="smoky-pill-btn" onclick="window.switchView('users'); setTimeout(() => document.getElementById('btn-add-user')?.click(), 150);" style="width: 38px; height: 38px; border-radius: 10px; padding: 0; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; background: #3B82F6; color: #fff; font-weight: 600; font-size: 0.80rem;" title="เพิ่มบัญชีผู้ใช้ใหม่">
               ${ic('plus')}
             </button>
           </div>
@@ -8974,10 +9339,10 @@ function renderStaffDashboard() {
           
           <!-- 4. Inbound Leads / ผู้ติดต่อสอบถามจองห้องพัก -->
           <div class="smoky-card" id="card-new-leads" onclick="window.switchView('bookings')" title="คลิกเพื่อเปิดหน้าระบบการจองห้องพักออนไลน์ (Online Bookings)" style="cursor: pointer; transition: transform 0.2s, box-shadow 0.2s;">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-              <span class="smoky-meta-label">ผู้ติดต่อจองห้อง</span>
-              <div style="display: flex; align-items: center; gap: 4px;">
-                <span class="smoky-delta-pos" id="leads-badge-delta">Live Bookings</span>
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;">
+              <span class="smoky-meta-label" style="white-space: nowrap;">ผู้ติดต่อจองห้อง</span>
+              <div style="display: flex; align-items: center; gap: 4px; flex-shrink: 0;">
+                <span class="smoky-delta-pos" id="leads-badge-delta" style="white-space: nowrap;">Live Bookings</span>
                 <svg class="icon" viewBox="0 0 24 24" style="width: 14px; height: 14px; color: #34D399;"><polyline points="9 18 15 12 9 6"/></svg>
               </div>
             </div>
@@ -9027,9 +9392,9 @@ function renderStaffDashboard() {
 
         <!-- 7. กล่องกระดานข่าวสารและประกาศหอพัก (Announcements Widget) -->
         <div class="smoky-card" id="card-announcements-widget">
-          <div style="display: flex; justify-content: space-between; align-items: center;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
             <div style="display: flex; align-items: center; gap: 10px;">
-              <div style="width: 34px; height: 34px; border-radius: 9px; background: rgba(59,130,246,0.18); display: flex; align-items: center; justify-content: center; color: #3B82F6;">
+              <div style="width: 34px; height: 34px; flex-shrink: 0; border-radius: 9px; background: rgba(59,130,246,0.18); display: flex; align-items: center; justify-content: center; color: #3B82F6;">
                 ${ic('bell')}
               </div>
               <div>
@@ -9038,7 +9403,7 @@ function renderStaffDashboard() {
               </div>
             </div>
 
-            <button class="smoky-round-glass-btn" style="width: auto; height: 32px; padding: 0 14px; border-radius: 9999px; font-size: 0.76rem; font-weight: 600; color: #60A5FA; gap: 4px;" onclick="window.switchView('announcements')" title="เปิดดูกระดานข่าวสารทั้งหมด">
+            <button class="smoky-round-glass-btn" style="width: auto; height: 32px; padding: 0 14px; border-radius: 9999px; font-size: 0.76rem; font-weight: 600; color: #60A5FA; gap: 4px; white-space: nowrap; flex-shrink: 0;" onclick="window.switchView('announcements')" title="เปิดดูกระดานข่าวสารทั้งหมด">
               <span>ดูกระดานข่าวสารทั้งหมด</span>
               <svg class="icon" viewBox="0 0 24 24" style="width: 13px; height: 13px;"><polyline points="9 18 15 12 9 6"/></svg>
             </button>
@@ -9142,7 +9507,7 @@ function renderStaffDashboard() {
             <div style="margin-top: 12px;">
               <span class="smoky-meta-label">แจ้งซ่อมรอดำเนินการ</span>
               <div class="smoky-kpi-num" style="font-size: 1.55rem; margin-top: 2px;" id="kpi-tickets-count">0 งาน</div>
-              <span class="smoky-delta-neg" style="margin-top: 4px;" id="kpi-tickets-sub">−0 งานเสร็จสิ้น</span>
+              <span class="smoky-delta-pos" style="margin-top: 4px;" id="kpi-tickets-sub">เสร็จสิ้น 0 งาน</span>
             </div>
           </div>
 
@@ -9161,7 +9526,7 @@ function renderStaffDashboard() {
               </div>
             </div>
 
-            <button class="smoky-round-glass-btn" style="width: auto; height: 32px; padding: 0 14px; border-radius: 9999px; font-size: 0.76rem; font-weight: 600; color: #60A5FA; gap: 4px;" onclick="window.switchView('parcels')" title="เปิดดูรายการพัสดุทั้งหมด">
+            <button class="smoky-round-glass-btn" style="width: auto; height: 32px; padding: 0 14px; border-radius: 9999px; font-size: 0.76rem; font-weight: 600; color: #60A5FA; gap: 4px; white-space: nowrap; flex-shrink: 0;" onclick="window.switchView('parcels')" title="เปิดดูรายการพัสดุทั้งหมด">
               <span>ดูพัสดุทั้งหมด</span>
               <svg class="icon" viewBox="0 0 24 24" style="width: 13px; height: 13px;"><polyline points="9 18 15 12 9 6"/></svg>
             </button>
@@ -9300,7 +9665,7 @@ async function initStaffDashboard() {
     const ticketEl = document.getElementById('kpi-tickets-count');
     if (ticketEl) ticketEl.textContent = `${pendingTickets} งาน`;
     const ticketSub = document.getElementById('kpi-tickets-sub');
-    if (ticketSub) ticketSub.textContent = `−${completedTickets} งานเสร็จสิ้น`;
+    if (ticketSub) ticketSub.textContent = `เสร็จสิ้น ${completedTickets} งาน`;
 
     // 7. Revenue Card
     const revMain = document.getElementById('revenue-val-main');
@@ -10668,10 +11033,10 @@ function openCompactProfileModal() {
   const isAdmin = currentUser.role === 'admin';
   const isStaff = currentUser.role === 'staff';
   const roleBadge = isAdmin
-    ? '<span style="font-size: 0.65rem; font-weight: 700; padding: 2px 8px; border-radius: 9999px; background: rgba(239,68,68,0.18); color: #EF4444; border: 1px solid rgba(239,68,68,0.3);">👑 Admin</span>'
+    ? '<span style="display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex-shrink: 0; font-size: 0.65rem; font-weight: 700; padding: 2px 8px; border-radius: 9999px; background: rgba(239,68,68,0.18); color: #EF4444; border: 1px solid rgba(239,68,68,0.3);">👑 Admin</span>'
     : (isStaff
-      ? '<span style="font-size: 0.65rem; font-weight: 700; padding: 2px 8px; border-radius: 9999px; background: rgba(59,130,246,0.18); color: #3B82F6; border: 1px solid rgba(59,130,246,0.3);">🛠️ Staff</span>'
-      : `<span style="font-size: 0.65rem; font-weight: 700; padding: 2px 8px; border-radius: 9999px; background: rgba(52,211,153,0.18); color: #10B981; border: 1px solid rgba(52,211,153,0.3);">🏠 ห้อง ${currentUser.room || '-'}</span>`);
+      ? '<span style="display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex-shrink: 0; font-size: 0.65rem; font-weight: 700; padding: 2px 8px; border-radius: 9999px; background: rgba(59,130,246,0.18); color: #3B82F6; border: 1px solid rgba(59,130,246,0.3);">🛠️ Staff</span>'
+      : `<span style="display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex-shrink: 0; font-size: 0.65rem; font-weight: 700; padding: 2px 8px; border-radius: 9999px; background: rgba(52,211,153,0.18); color: #10B981; border: 1px solid rgba(52,211,153,0.3);">🏠 ห้อง ${currentUser.room || '-'}</span>`);
 
   const body = `
     <div style="display: flex; flex-direction: column; gap: 14px;">

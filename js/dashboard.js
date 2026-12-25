@@ -69,14 +69,14 @@ export function renderStaffDashboard() {
         </div>
 
         <!-- 2. กล่องจัดการบัญชีผู้ใช้งาน (User Management Widget) -->
-        <div class="smoky-card" style="flex: 1; display: flex; flex-direction: column; justify-content: space-between;" id="card-users-widget">
+        <div class="smoky-card" style="display: flex; flex-direction: column; justify-content: flex-start; gap: 16px;" id="card-users-widget">
           <div>
-            <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
               <div>
                 <span class="smoky-meta-label">ระบบความปลอดภัย & สิทธิ์</span>
                 <h3 class="smoky-card-title" style="margin-top: 2px;">จัดการบัญชีผู้ใช้งาน (Users)</h3>
               </div>
-              <button class="smoky-round-glass-btn" style="width: auto; height: 32px; padding: 0 12px; border-radius: 9999px; font-size: 0.76rem; font-weight: 600; color: #60A5FA; gap: 4px;" onclick="window.switchView('users')" title="เปิดหน้าจัดการบัญชีผู้ใช้งานทั้งหมด">
+              <button class="smoky-round-glass-btn" style="width: auto; height: 32px; padding: 0 12px; border-radius: 9999px; font-size: 0.76rem; font-weight: 600; color: #60A5FA; gap: 4px; white-space: nowrap; flex-shrink: 0;" onclick="window.switchView('users')" title="เปิดหน้าจัดการบัญชีผู้ใช้งานทั้งหมด">
                 <span>จัดการทั้งหมด</span>
                 <svg class="icon" viewBox="0 0 24 24" style="width: 13px; height: 13px;"><polyline points="9 18 15 12 9 6"/></svg>
               </button>
@@ -117,11 +117,11 @@ export function renderStaffDashboard() {
           </div>
 
           <!-- Bottom Action Buttons -->
-          <div style="margin-top: 16px; display: flex; gap: 8px;">
-            <button class="smoky-pill-btn" onclick="window.switchView('users')" style="flex: 1; justify-content: center; background: rgba(59,130,246,0.18); border-color: rgba(59,130,246,0.35); color: #60A5FA; font-weight: 600; font-size: 0.80rem;">
+          <div style="display: flex; gap: 8px; align-items: center;">
+            <button class="smoky-pill-btn" onclick="window.switchView('users')" style="flex: 1; height: 38px; border-radius: 10px; padding: 0 14px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; background: rgba(59,130,246,0.18); border-color: rgba(59,130,246,0.35); color: #60A5FA; font-weight: 600; font-size: 0.80rem;">
               ${ic('users')} จัดการบัญชีผู้ใช้ทั้งหมด
             </button>
-            <button class="smoky-pill-btn" onclick="window.switchView('users'); setTimeout(() => document.getElementById('btn-add-user')?.click(), 150);" style="justify-content: center; background: #3B82F6; color: #fff; font-weight: 600; font-size: 0.80rem; padding: 0 14px;" title="เพิ่มบัญชีผู้ใช้ใหม่">
+            <button class="smoky-pill-btn" onclick="window.switchView('users'); setTimeout(() => document.getElementById('btn-add-user')?.click(), 150);" style="width: 38px; height: 38px; border-radius: 10px; padding: 0; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; background: #3B82F6; color: #fff; font-weight: 600; font-size: 0.80rem;" title="เพิ่มบัญชีผู้ใช้ใหม่">
               ${ic('plus')}
             </button>
           </div>
@@ -184,10 +184,10 @@ export function renderStaffDashboard() {
           
           <!-- 4. Inbound Leads / ผู้ติดต่อสอบถามจองห้องพัก -->
           <div class="smoky-card" id="card-new-leads" onclick="window.switchView('bookings')" title="คลิกเพื่อเปิดหน้าระบบการจองห้องพักออนไลน์ (Online Bookings)" style="cursor: pointer; transition: transform 0.2s, box-shadow 0.2s;">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-              <span class="smoky-meta-label">ผู้ติดต่อจองห้อง</span>
-              <div style="display: flex; align-items: center; gap: 4px;">
-                <span class="smoky-delta-pos" id="leads-badge-delta">Live Bookings</span>
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;">
+              <span class="smoky-meta-label" style="white-space: nowrap;">ผู้ติดต่อจองห้อง</span>
+              <div style="display: flex; align-items: center; gap: 4px; flex-shrink: 0;">
+                <span class="smoky-delta-pos" id="leads-badge-delta" style="white-space: nowrap;">Live Bookings</span>
                 <svg class="icon" viewBox="0 0 24 24" style="width: 14px; height: 14px; color: #34D399;"><polyline points="9 18 15 12 9 6"/></svg>
               </div>
             </div>
@@ -237,9 +237,9 @@ export function renderStaffDashboard() {
 
         <!-- 7. กล่องกระดานข่าวสารและประกาศหอพัก (Announcements Widget) -->
         <div class="smoky-card" id="card-announcements-widget">
-          <div style="display: flex; justify-content: space-between; align-items: center;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
             <div style="display: flex; align-items: center; gap: 10px;">
-              <div style="width: 34px; height: 34px; border-radius: 9px; background: rgba(59,130,246,0.18); display: flex; align-items: center; justify-content: center; color: #3B82F6;">
+              <div style="width: 34px; height: 34px; flex-shrink: 0; border-radius: 9px; background: rgba(59,130,246,0.18); display: flex; align-items: center; justify-content: center; color: #3B82F6;">
                 ${ic('bell')}
               </div>
               <div>
@@ -248,7 +248,7 @@ export function renderStaffDashboard() {
               </div>
             </div>
 
-            <button class="smoky-round-glass-btn" style="width: auto; height: 32px; padding: 0 14px; border-radius: 9999px; font-size: 0.76rem; font-weight: 600; color: #60A5FA; gap: 4px;" onclick="window.switchView('announcements')" title="เปิดดูกระดานข่าวสารทั้งหมด">
+            <button class="smoky-round-glass-btn" style="width: auto; height: 32px; padding: 0 14px; border-radius: 9999px; font-size: 0.76rem; font-weight: 600; color: #60A5FA; gap: 4px; white-space: nowrap; flex-shrink: 0;" onclick="window.switchView('announcements')" title="เปิดดูกระดานข่าวสารทั้งหมด">
               <span>ดูกระดานข่าวสารทั้งหมด</span>
               <svg class="icon" viewBox="0 0 24 24" style="width: 13px; height: 13px;"><polyline points="9 18 15 12 9 6"/></svg>
             </button>
@@ -352,7 +352,7 @@ export function renderStaffDashboard() {
             <div style="margin-top: 12px;">
               <span class="smoky-meta-label">แจ้งซ่อมรอดำเนินการ</span>
               <div class="smoky-kpi-num" style="font-size: 1.55rem; margin-top: 2px;" id="kpi-tickets-count">0 งาน</div>
-              <span class="smoky-delta-neg" style="margin-top: 4px;" id="kpi-tickets-sub">−0 งานเสร็จสิ้น</span>
+              <span class="smoky-delta-pos" style="margin-top: 4px;" id="kpi-tickets-sub">เสร็จสิ้น 0 งาน</span>
             </div>
           </div>
 
@@ -371,7 +371,7 @@ export function renderStaffDashboard() {
               </div>
             </div>
 
-            <button class="smoky-round-glass-btn" style="width: auto; height: 32px; padding: 0 14px; border-radius: 9999px; font-size: 0.76rem; font-weight: 600; color: #60A5FA; gap: 4px;" onclick="window.switchView('parcels')" title="เปิดดูรายการพัสดุทั้งหมด">
+            <button class="smoky-round-glass-btn" style="width: auto; height: 32px; padding: 0 14px; border-radius: 9999px; font-size: 0.76rem; font-weight: 600; color: #60A5FA; gap: 4px; white-space: nowrap; flex-shrink: 0;" onclick="window.switchView('parcels')" title="เปิดดูรายการพัสดุทั้งหมด">
               <span>ดูพัสดุทั้งหมด</span>
               <svg class="icon" viewBox="0 0 24 24" style="width: 13px; height: 13px;"><polyline points="9 18 15 12 9 6"/></svg>
             </button>
@@ -510,7 +510,7 @@ export async function initStaffDashboard() {
     const ticketEl = document.getElementById('kpi-tickets-count');
     if (ticketEl) ticketEl.textContent = `${pendingTickets} งาน`;
     const ticketSub = document.getElementById('kpi-tickets-sub');
-    if (ticketSub) ticketSub.textContent = `−${completedTickets} งานเสร็จสิ้น`;
+    if (ticketSub) ticketSub.textContent = `เสร็จสิ้น ${completedTickets} งาน`;
 
     // 7. Revenue Card
     const revMain = document.getElementById('revenue-val-main');

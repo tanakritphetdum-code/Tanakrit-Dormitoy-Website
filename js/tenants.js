@@ -10,6 +10,7 @@ let tenantBuildingFilter = 'all';
 let tenantSearchTerm = '';
 let tenantSortBy = 'room_asc';
 let cachedTenants = [];
+let cachedRooms = [];
 
 // ข้อมูลรายชื่อผู้พักอาศัยเริ่มต้น (ว่างเปล่าเมื่อไม่มีข้อมูลในฐานข้อมูลจริง)
 export const DEFAULT_TENANTS = [];
@@ -38,7 +39,13 @@ async function fetchTenantsList() {
   }
 
   try {
-    const { data, error } = await supabase.from('tenants').select('*').order('room', { ascending: true });
+    const [{ data, error }, { data: roomsData, error: roomsError }] = await Promise.all([
+      supabase.from('tenants').select('*').order('room', { ascending: true }),
+      supabase.from('rooms').select('*').order('room_number', { ascending: true })
+    ]);
+    if (!roomsError && Array.isArray(roomsData)) {
+      cachedRooms = roomsData;
+    }
     if (!error && Array.isArray(data)) {
       // ทำการแมปข้อมูลที่ได้จาก Supabase ตรงตามจริง
       const mapped = data.map(dbItem => {
@@ -123,7 +130,7 @@ export async function renderTenantsView() {
           <!-- ปุ่มเพิ่มผู้พักใหม่ -->
           <button class="smoky-round-glass-btn" id="btn-open-add-tenant" style="width: auto; border-radius: 9999px; padding: 0 18px; height: 38px; background: #3B82F6; color: #ffffff; border: 1px solid rgba(59,130,246,0.5); box-shadow: 0 0 20px rgba(59,130,246,0.4); font-size: 0.82rem; font-weight: 600; gap: 6px;">
             ${ic('plus')}
-            <span>+ ลงทะเบียนผู้พักใหม่</span>
+            <span>ลงทะเบียนผู้พักใหม่</span>
           </button>
         </div>
       </div>
@@ -131,39 +138,39 @@ export async function renderTenantsView() {
       <!-- 2. KPI Summary Stat Tiles (Smoky Glass 4 Tiles) -->
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px;" id="tenants-kpi-grid">
         <div class="smoky-tile">
-          <div style="display: flex; justify-content: space-between; align-items: center;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
             <span class="smoky-meta-label">ผู้พักอาศัยปัจจุบัน</span>
-            <span class="smoky-delta-pos" style="background: rgba(59, 130, 246, 0.15); color: #60A5FA;">กำลังพัก</span>
+            <span class="smoky-delta-pos" style="background: rgba(59, 130, 246, 0.15); color: #60A5FA; white-space: nowrap; flex-shrink: 0;">กำลังพัก</span>
           </div>
-          <div class="smoky-kpi-num" style="margin-top: 8px; color: #ffffff;" id="kpi-total-tenants">11 คน</div>
+          <div class="smoky-kpi-num" style="margin-top: 8px; color: #ffffff;" id="kpi-total-tenants">0 คน</div>
           <div class="smoky-kpi-sub" id="kpi-total-tenants-sub">จากห้องพักทั้งหมด 17 ห้อง (3 อาคาร)</div>
         </div>
 
         <div class="smoky-tile">
-          <div style="display: flex; justify-content: space-between; align-items: center;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
             <span class="smoky-meta-label">อัตราการเข้าพัก (Occupancy)</span>
-            <span class="smoky-delta-pos">เป้าหมาย &gt; 70%</span>
+            <span class="smoky-delta-pos" style="white-space: nowrap; flex-shrink: 0;">เป้าหมาย &gt; 70%</span>
           </div>
-          <div class="smoky-kpi-num" style="margin-top: 8px; color: #34D399;" id="kpi-occupancy-rate">65%</div>
-          <div class="smoky-kpi-sub">ธนกฤษฎ์ 6 • กิ่งเพชร 3 • ใต้บ้าน 2</div>
+          <div class="smoky-kpi-num" style="margin-top: 8px; color: #34D399;" id="kpi-occupancy-rate">0%</div>
+          <div class="smoky-kpi-sub" id="kpi-occupancy-sub">ธนกฤษฎ์ 0 · กิ่งเพชร 0 · ใต้บ้าน 0</div>
         </div>
 
         <div class="smoky-tile">
-          <div style="display: flex; justify-content: space-between; align-items: center;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
             <span class="smoky-meta-label">ห้องว่างพร้อมเข้าพัก</span>
-            <span class="smoky-delta-pos" style="background: rgba(16, 185, 129, 0.15); color: #34D399;">ว่างพร้อมเช่า</span>
+            <span class="smoky-delta-pos" style="background: rgba(16, 185, 129, 0.15); color: #34D399; white-space: nowrap; flex-shrink: 0;">ว่างพร้อมเช่า</span>
           </div>
-          <div class="smoky-kpi-num" style="margin-top: 8px; color: #10B981;" id="kpi-vacant-rooms">5 ห้อง</div>
-          <div class="smoky-kpi-sub">108, 109, 204, 205, B03</div>
+          <div class="smoky-kpi-num" style="margin-top: 8px; color: #10B981;" id="kpi-vacant-rooms">0 ห้อง</div>
+          <div class="smoky-kpi-sub" id="kpi-vacant-sub">กำลังโหลดรายการห้องว่าง...</div>
         </div>
 
         <div class="smoky-tile">
-          <div style="display: flex; justify-content: space-between; align-items: center;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
             <span class="smoky-meta-label">ปรับปรุงห้อง / รอเข้าพัก</span>
-            <span class="smoky-delta-neg" style="background: rgba(245, 158, 11, 0.15); color: #FBBF24;">ซ่อมบำรุง</span>
+            <span class="smoky-delta-neg" style="background: rgba(245, 158, 11, 0.15); color: #FBBF24; white-space: nowrap; flex-shrink: 0;">ซ่อมบำรุง</span>
           </div>
-          <div class="smoky-kpi-num" style="margin-top: 8px; color: #FBBF24;" id="kpi-maint-rooms">1 ห้อง</div>
-          <div class="smoky-kpi-sub">ห้อง 107 (กำลังตรวจเช็กแอร์)</div>
+          <div class="smoky-kpi-num" style="margin-top: 8px; color: #FBBF24;" id="kpi-maint-rooms">0 ห้อง</div>
+          <div class="smoky-kpi-sub" id="kpi-maint-sub">ไม่มีห้องอยู่ระหว่างซ่อมบำรุง</div>
         </div>
       </div>
 
@@ -203,25 +210,23 @@ export async function renderTenantsView() {
       </div>
 
       <!-- 4. Modern Smoky Frosted Glass Tenants Table -->
-      <div class="smoky-card" style="padding: 0; overflow: hidden;">
-        <div class="smoky-table-wrap">
-          <table class="smoky-table">
-            <thead>
-              <tr>
-                <th style="padding-left: 24px; min-width: 220px;">ผู้พักอาศัย (Tenant)</th>
-                <th style="min-width: 170px;">ห้องพัก & อาคาร</th>
-                <th style="min-width: 180px;">ช่องทางติดต่อ</th>
-                <th style="min-width: 170px;">วันเข้าพัก & ระยะสัญญา</th>
-                <th style="min-width: 120px; text-align: right;">ค่าเช่า/เดือน</th>
-                <th style="min-width: 120px; text-align: center;">สถานะ</th>
-                <th style="padding-right: 24px; text-align: right; min-width: 160px;">การจัดการ</th>
-              </tr>
-            </thead>
-            <tbody id="tenants-table-body">
-              <!-- Render rows dynamically -->
-            </tbody>
-          </table>
-        </div>
+      <div class="smoky-table-wrap">
+        <table class="smoky-table">
+          <thead>
+            <tr>
+              <th style="padding-left: 24px; min-width: 220px;">ผู้พักอาศัย (Tenant)</th>
+              <th style="min-width: 170px;">ห้องพัก & อาคาร</th>
+              <th style="min-width: 180px;">ช่องทางติดต่อ</th>
+              <th style="min-width: 170px;">วันเข้าพัก & ระยะสัญญา</th>
+              <th style="min-width: 120px; text-align: right;">ค่าเช่า/เดือน</th>
+              <th style="min-width: 120px; text-align: center;">สถานะ</th>
+              <th style="padding-right: 24px; text-align: right; min-width: 160px;">การจัดการ</th>
+            </tr>
+          </thead>
+          <tbody id="tenants-table-body">
+            <!-- Render rows dynamically -->
+          </tbody>
+        </table>
       </div>
 
     </div>
@@ -436,23 +441,88 @@ export function renderTenantsTable() {
   });
 }
 
-// อัปเดตตัวเลขสรุป 4 KPI Tiles
-function updateTenantsKPI(tenants) {
+// อัปเดตตัวเลขสรุป 4 KPI Tiles แบบเรียลไทม์จาก tenants และ rooms
+function updateTenantsKPI(tenants, rooms = cachedRooms) {
   const totalEl = document.getElementById('kpi-total-tenants');
+  const totalSubEl = document.getElementById('kpi-total-tenants-sub');
   const occEl = document.getElementById('kpi-occupancy-rate');
+  const occSubEl = document.getElementById('kpi-occupancy-sub');
   const vacEl = document.getElementById('kpi-vacant-rooms');
+  const vacSubEl = document.getElementById('kpi-vacant-sub');
+  const maintEl = document.getElementById('kpi-maint-rooms');
+  const maintSubEl = document.getElementById('kpi-maint-sub');
 
   if (!totalEl || !occEl) return;
 
-  const totalTenants = tenants.length;
+  const activeTenants = (Array.isArray(tenants) ? tenants : []).filter(t => t.status !== 'terminated');
+  const roomsList = Array.isArray(rooms) ? rooms : [];
+  const totalRooms = roomsList.length > 0 ? roomsList.length : 17;
+
+  const totalTenants = activeTenants.length;
   totalEl.textContent = `${totalTenants} คน`;
+  if (totalSubEl) totalSubEl.textContent = `จากห้องพักทั้งหมด ${totalRooms} ห้อง (3 อาคาร)`;
 
-  // อัตราการเข้าพักคิดจาก 17 ห้อง
-  const occPercent = Math.round((totalTenants / 17) * 100);
+  // อัปเดตตัวเลขบนปุ่มแท็บ "ทั้งหมด"
+  const allTabBtn = document.querySelector('#tenants-filter-tabs .smoky-seg-btn[data-filter="all"]');
+  if (allTabBtn) allTabBtn.textContent = `ทั้งหมด (${tenants.length})`;
+
+  // นับจำนวนผู้พักอาศัยแยกตาม 3 อาคาร
+  let tanakritCount = 0;
+  let kingCount = 0;
+  let ugCount = 0;
+  const occupiedSet = new Set();
+  activeTenants.forEach(t => {
+    const b = getBuildingInfo(t.room).name;
+    if (b === 'UnderGround') ugCount++;
+    else if (b === 'KingPhetch') kingCount++;
+    else tanakritCount++;
+    if (t.room) occupiedSet.add(String(t.room).trim().toUpperCase());
+  });
+  roomsList.forEach(r => {
+    if (r.status === 'occupied' && r.room_number) {
+      occupiedSet.add(String(r.room_number).trim().toUpperCase());
+    }
+  });
+
+  const occPercent = totalRooms > 0 ? Math.round((totalTenants / totalRooms) * 100) : 0;
   occEl.textContent = `${occPercent}%`;
+  if (occSubEl) {
+    occSubEl.textContent = `ธนกฤษฎ์ ${tanakritCount} · กิ่งเพชร ${kingCount} · ใต้บ้าน ${ugCount}`;
+  }
 
-  const vacantRoomsCount = Math.max(0, 17 - totalTenants - 1); // หัก 1 ห้องที่กำลังซ่อม (107)
-  if (vacEl) vacEl.textContent = `${vacantRoomsCount} ห้อง`;
+  // คำนวณห้องว่างและห้องซ่อมบำรุงจากตาราง rooms จริง (fallback จาก 17 ห้องมาตรฐาน)
+  const ALL_DEFAULT_ROOMS = ['101', '102', '103', '104', '105', '106', '107', '108', '109', '201', '202', '203', '204', '205', 'B01', 'B02', 'B03'];
+  let vacantNums = [];
+  let maintNums = [];
+
+  if (roomsList.length > 0) {
+    vacantNums = roomsList
+      .filter(r => r.status === 'vacant' && !occupiedSet.has(String(r.room_number || '').trim().toUpperCase()))
+      .map(r => String(r.room_number).trim());
+    maintNums = roomsList
+      .filter(r => r.status === 'maintenance')
+      .map(r => String(r.room_number).trim());
+  } else {
+    vacantNums = ALL_DEFAULT_ROOMS.filter(rm => !occupiedSet.has(rm));
+  }
+
+  if (vacEl) vacEl.textContent = `${vacantNums.length} ห้อง`;
+  if (vacSubEl) {
+    if (vacantNums.length === 0) {
+      vacSubEl.textContent = 'ไม่มีห้องว่างในขณะนี้';
+    } else if (vacantNums.length <= 6) {
+      vacSubEl.textContent = vacantNums.join(', ');
+    } else {
+      vacSubEl.textContent = `${vacantNums.slice(0, 6).join(', ')} และอีก ${vacantNums.length - 6} ห้อง`;
+    }
+  }
+
+  if (maintEl) maintEl.textContent = `${maintNums.length} ห้อง`;
+  if (maintSubEl) {
+    maintSubEl.textContent = maintNums.length > 0
+      ? `ห้อง ${maintNums.join(', ')}`
+      : 'ไม่มีห้องอยู่ระหว่างซ่อมบำรุง';
+  }
 }
 
 // ผูกการทำงาน Event Listeners สำหรับ Toolbar ด้านบน

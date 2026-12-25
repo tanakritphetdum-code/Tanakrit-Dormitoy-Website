@@ -6,6 +6,7 @@ $jsDir = Join-Path $rootDir "js"
 
 $files = @(
   "supabase.js",
+  "realtime.js",
   "api.js",
   "auth.js",
   "utilities.js",

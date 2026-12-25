@@ -228,15 +228,15 @@ img, svg { display: block; max-width: 100%; }
   backdrop-filter: blur(10px);
 }
 .hstat-item { text-align: center; }
-.hstat-item .num { font-family: 'Kanit'; font-size: 2rem; font-weight: 700; color: var(--sand); line-height: 1.1; }
+.hstat-item .num { font-family: 'Kanit'; font-size: clamp(1.35rem, 2.2vw, 2rem); font-weight: 700; color: var(--sand); line-height: 1.1; white-space: nowrap; }
 .hstat-item .lbl { font-size: 0.82rem; color: #B4D5CE; margin-top: 4px; }
 
 /* ==================== Sections ==================== */
 .section { padding: 80px 40px; max-width: 1180px; margin: 0 auto; }
 .section-header { text-align: center; margin-bottom: 48px; }
-.section-header .sub { color: var(--emerald); font-weight: 600; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; }
+.section-header .sub { color: #136B58; font-weight: 600; font-size: 0.9rem; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; }
 .section-header h2 { font-size: 2.2rem; color: var(--teal-950); margin: 0 0 12px 0; }
-.section-header p { color: var(--muted); font-size: 1.05rem; max-width: 650px; margin: 0 auto; }
+.section-header p { color: #475E5A; font-size: 1.05rem; max-width: 650px; margin: 0 auto; }
 
 /* Features Grid */
 .feature-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; }
@@ -923,7 +923,7 @@ img, svg { display: block; max-width: 100%; }
 .field input:disabled { background: #f6faf8; color: var(--muted); cursor: not-allowed; }
 
 /* Toast */
-#toast-root { position: fixed; bottom: 24px; right: 24px; z-index: 10000; display: flex; flex-direction: column; gap: 10px; }
+#toast-root { position: fixed; bottom: 64px; right: 24px; z-index: 10000; display: flex; flex-direction: column; gap: 10px; }
 .toast-item {
   background: var(--teal-950);
   color: var(--white);
@@ -1128,6 +1128,8 @@ img, svg { display: block; max-width: 100%; }
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
   font-family: 'Kanit', sans-serif;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .prisma-login-btn:hover {
@@ -1341,7 +1343,7 @@ img, svg { display: block; max-width: 100%; }
     min-height: calc(100vh - 40px);
   }
   .prisma-hero-content {
-    padding: 85px 20px 28px;
+    padding: 112px 20px 28px;
   }
   .prisma-hero-grid {
     grid-template-columns: 1fr;
@@ -1354,7 +1356,22 @@ img, svg { display: block; max-width: 100%; }
     display: none;
   }
   .prisma-nav-inner {
-    padding: 6px 14px 6px 10px;
+    padding: 6px 12px 6px 10px;
+    gap: 10px;
+  }
+  .prisma-brand {
+    min-width: 0;
+    gap: 8px;
+  }
+  .prisma-brand .brand-sub-badge {
+    display: none;
+  }
+  #btn-toggle-login,
+  .prisma-login-btn {
+    white-space: nowrap;
+    flex-shrink: 0;
+    padding: 8px 14px;
+    font-size: 0.80rem;
   }
   .navbar { padding: 14px 20px; }
   .nav-menu a:not(#btn-toggle-login) { display: none; }
@@ -2293,6 +2310,7 @@ img, svg { display: block; max-width: 100%; }
 /* Main Container & Topbar */
 .smoky-main-wrapper {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -2300,10 +2318,11 @@ img, svg { display: block; max-width: 100%; }
 
 .smoky-topbar {
   height: 68px;
-  padding: 0 32px;
+  padding: 0 24px;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.10);
   background: rgba(255, 255, 255, 0.03);
   backdrop-filter: blur(16px);
@@ -2313,19 +2332,21 @@ img, svg { display: block; max-width: 100%; }
 .smoky-tabs {
   display: flex;
   align-items: center;
-  gap: 28px;
+  gap: 20px;
 }
 .smoky-tab {
   background: none;
   border: none;
-  font-size: 0.92rem;
+  font-size: 0.88rem;
   font-weight: 500;
-  color: rgba(255, 255, 255, 0.55);
+  color: rgba(255, 255, 255, 0.65);
   cursor: pointer;
   padding: 8px 0;
   position: relative;
   transition: color 0.2s;
   font-family: inherit;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .smoky-tab:hover {
   color: rgba(255, 255, 255, 0.85);
@@ -2455,15 +2476,17 @@ img, svg { display: block; max-width: 100%; }
 }
 .smoky-user-role {
   font-size: 0.70rem;
-  color: rgba(255, 255, 255, 0.45);
+  color: rgba(255, 255, 255, 0.68);
 }
 
 /* Content Area */
 .smoky-content {
   flex: 1;
   overflow-y: auto;
-  padding: 28px 36px;
+  overflow-x: hidden;
+  padding: 24px 28px;
   width: 100%;
+  box-sizing: border-box;
 }
 
 .smoky-content::-webkit-scrollbar {
@@ -2484,14 +2507,20 @@ img, svg { display: block; max-width: 100%; }
 /* Cards & Bento Grid */
 .smoky-bento-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 24px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .smoky-col {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 20px;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .smoky-card {
@@ -2500,10 +2529,13 @@ img, svg { display: block; max-width: 100%; }
   -webkit-backdrop-filter: blur(20px);
   border: 1px solid rgba(255, 255, 255, 0.10);
   border-radius: 20px;
-  padding: 24px;
+  padding: 22px;
   transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
   position: relative;
   overflow: hidden;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 .smoky-card:hover {
   background: rgba(255, 255, 255, 0.12);
@@ -2531,13 +2563,13 @@ img, svg { display: block; max-width: 100%; }
   text-transform: uppercase;
   letter-spacing: 0.08em;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.45);
+  color: rgba(255, 255, 255, 0.68);
 }
 
 .smoky-form-label {
   font-size: 0.82rem;
   font-weight: 500;
-  color: rgba(255, 255, 255, 0.70);
+  color: rgba(255, 255, 255, 0.75);
   display: block;
   margin-bottom: 6px;
 }
@@ -2559,7 +2591,7 @@ img, svg { display: block; max-width: 100%; }
 
 .smoky-kpi-sub {
   font-size: 0.78rem;
-  color: rgba(255, 255, 255, 0.5);
+  color: rgba(255, 255, 255, 0.68);
   margin-top: 4px;
 }
 
@@ -2819,14 +2851,20 @@ img, svg { display: block; max-width: 100%; }
   display: flex;
   align-items: center;
   justify-content: center;
+  padding-left: 48px;
+  padding-right: 14px;
   overflow: hidden;
   margin-top: 14px;
+  box-sizing: border-box;
 }
 .smoky-swipe-track-text {
   font-size: 0.76rem;
   font-weight: 500;
-  color: rgba(255, 255, 255, 0.5);
+  color: rgba(255, 255, 255, 0.72);
   pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .smoky-swipe-thumb {
   position: absolute;
@@ -2853,8 +2891,10 @@ img, svg { display: block; max-width: 100%; }
 /* 2x2 KPI Tiles Grid */
 .smoky-2x2-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  min-width: 0;
+  max-width: 100%;
 }
 .smoky-tile {
   background: rgba(255, 255, 255, 0.07);
@@ -2863,6 +2903,9 @@ img, svg { display: block; max-width: 100%; }
   padding: 16px;
   backdrop-filter: blur(20px);
   transition: all 0.25s;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 .smoky-tile.active-spark {
   border-color: rgba(59, 130, 246, 0.45);
@@ -2918,7 +2961,7 @@ img, svg { display: block; max-width: 100%; }
 }
 .smoky-table th {
   padding: 14px 18px;
-  color: rgba(255, 255, 255, 0.45);
+  color: rgba(255, 255, 255, 0.68);
   font-weight: 500;
   border-bottom: 1px solid rgba(255, 255, 255, 0.10);
   font-size: 0.74rem;
@@ -2953,31 +2996,39 @@ img, svg { display: block; max-width: 100%; }
 /* Mobile Responsiveness */
 @media (max-width: 1024px) {
   .smoky-bento-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (max-width: 768px) {
+  #toast-root {
+    bottom: 84px;
+    right: 16px;
+    left: 16px;
+  }
   .smoky-dashboard-root {
     padding: 0;
+    width: 100%;
+    max-width: 100vw;
+    overflow-x: hidden;
   }
   .smoky-app-shell {
     border-radius: 0;
     min-height: 100vh;
     border: none;
     flex-direction: column;
-    padding-bottom: 74px;
+    padding-bottom: 86px;
   }
 
   /* Mobile Bottom Navigation Capsule */
   .smoky-sidebar {
     position: fixed;
-    bottom: 10px;
-    left: 8px;
-    right: 8px;
+    bottom: 16px;
+    left: 12px;
+    right: 12px;
     width: auto;
     height: 54px;
-    padding: 4px 6px 4px 10px;
+    padding: 4px 8px 4px 10px;
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
@@ -3062,18 +3113,23 @@ img, svg { display: block; max-width: 100%; }
     justify-content: space-between !important;
   }
   .smoky-topbar > div:first-child {
-    flex: 1 1 auto !important;
+    flex: 1 1 0% !important;
     min-width: 0 !important;
-    max-width: calc(100% - 110px) !important;
+    max-width: none !important;
+    overflow: hidden !important;
     display: flex !important;
     align-items: center !important;
   }
   .smoky-tabs {
-    gap: 12px;
+    gap: 14px;
     overflow-x: auto;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
-    padding-right: 6px;
+    padding-right: 18px;
+    flex: 1 1 auto;
+    min-width: 0;
+    -webkit-mask-image: linear-gradient(to right, #000 86%, transparent 100%);
+    mask-image: linear-gradient(to right, #000 86%, transparent 100%);
   }
   .smoky-tabs::-webkit-scrollbar {
     display: none;
@@ -3089,6 +3145,15 @@ img, svg { display: block; max-width: 100%; }
     flex-shrink: 0;
     display: flex !important;
     align-items: center !important;
+  }
+  #realtime-status-pill {
+    padding: 0 8px !important;
+    width: auto !important;
+    min-width: 28px !important;
+    height: 32px !important;
+  }
+  #realtime-status-text {
+    display: none !important;
   }
   /* In mobile topbar, make "กลับหน้าแรก" an icon button to save space */
   .smoky-topbar-right button[onclick*="returnToLandingPage"] span,
@@ -3133,9 +3198,17 @@ img, svg { display: block; max-width: 100%; }
 
   .smoky-content {
     padding: 12px;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+  .smoky-card {
+    padding: 16px;
+    min-width: 0;
+    max-width: 100%;
   }
   .smoky-2x2-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   /* Filter bars, segmented pills, tabs scroll cleanly without page overflow */
@@ -3502,7 +3575,7 @@ img, svg { display: block; max-width: 100%; }
   color: #0F172A;
 }
 .theme-light .smoky-kpi-sub {
-  color: #94A3B8;
+  color: #475569 !important;
 }
 
 .theme-light .smoky-table-wrap {
@@ -4648,6 +4721,193 @@ body:not(.theme-light) #app-modal-backdrop .upload-dropzone #btn-remove-pk-photo
   border: 1px solid #CBD5E1 !important;
   color: #475569 !important;
 }
+
+/* ==================== QA AUDIT FIXES: LANDING, DASHBOARD, MODALS & WCAG AA ==================== */
+
+/* 1. Landing Page Calculator (#rates) & Dark-Mode Guard Isolation */
+#page-landing .calc-card,
+#page-landing #rates .calc-card {
+  color: #0F172A !important;
+}
+#page-landing #rates .field label,
+body:not(.theme-light) #page-landing #rates .field label {
+  color: #0F172A !important;
+  font-weight: 600 !important;
+}
+#page-landing #rates select,
+#page-landing #rates .form-select,
+#page-landing #calc-room-select,
+#page-landing #calc-contract,
+body:not(.theme-light) #page-landing #rates select,
+body:not(.theme-light) #page-landing #rates .form-select {
+  background: #F8FAFC !important;
+  color: #0F172A !important;
+  border: 1.5px solid #CBD5E1 !important;
+  border-radius: 10px !important;
+  color-scheme: light;
+}
+#page-landing #rates select:focus,
+#page-landing #rates .form-select:focus,
+body:not(.theme-light) #page-landing #rates select:focus,
+body:not(.theme-light) #page-landing #rates .form-select:focus {
+  background: #FFFFFF !important;
+  border-color: #1E8A72 !important;
+  box-shadow: 0 0 0 3px rgba(30, 138, 114, 0.16) !important;
+  color: #0F172A !important;
+}
+#page-landing #rates select option,
+body:not(.theme-light) #page-landing #rates select option {
+  background: #FFFFFF !important;
+  color: #0F172A !important;
+}
+#page-landing #rates .calc-card h3,
+#page-landing #rates .calc-card h4,
+#page-landing #rates .calc-card [style*="color:var(--teal-950)"],
+#page-landing #rates .calc-card [style*="color: var(--teal-950)"],
+body:not(.theme-light) #page-landing [style*="color: var(--teal-950)"],
+body:not(.theme-light) #page-landing [style*="color:var(--teal-950)"] {
+  color: #0A2F30 !important;
+}
+#page-landing #rates .calc-card span:not(#calc-total-show),
+#page-landing #rates .calc-card strong {
+  color: #0F172A !important;
+}
+#page-landing #rates #calc-total-show {
+  color: #136B58 !important;
+}
+
+/* 2. Landing Page Building 2 Yellow Badge High Contrast (>= 7:1) */
+#page-landing .rcard-img-badge[style*="var(--sand)"],
+#page-landing .rcard-img-badge[style*="color:var(--teal-950)"],
+#page-landing .rcard-img-badge[style*="color: var(--teal-950)"] {
+  background: var(--sand) !important;
+  color: #0A2F30 !important;
+  font-weight: 700 !important;
+}
+
+/* 3. Dashboard Revenue Chart in Light Mode */
+.theme-light #revenue-line-path {
+  stroke: #2563EB !important;
+}
+.theme-light #smokyRevGrad stop:first-child {
+  stop-color: #2563EB !important;
+  stop-opacity: 0.28 !important;
+}
+.theme-light #smokyRevGrad stop:last-child {
+  stop-color: #2563EB !important;
+  stop-opacity: 0.02 !important;
+}
+.theme-light #revenue-area-path {
+  fill: url(#smokyRevGrad) !important;
+}
+
+/* 4. Dashboard Users Widget CTA & Announcements Pill Polish */
+#card-users-widget .smoky-pill-btn {
+  width: auto !important;
+  height: 38px !important;
+  min-width: 38px;
+  border-radius: 12px !important;
+  padding: 0 14px !important;
+  gap: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.theme-light #card-users-widget .smoky-pill-btn[style*="rgba(59,130,246"] {
+  background: #EFF6FF !important;
+  border: 1px solid #BFDBFE !important;
+  color: #1D4ED8 !important;
+}
+.theme-light #card-users-widget .smoky-pill-btn[style*="rgba(59,130,246"]:hover {
+  background: #DBEAFE !important;
+  color: #1E40AF !important;
+}
+.smoky-card .smoky-round-glass-btn[onclick*="announcements"],
+.smoky-card .smoky-round-glass-btn[style*="width: auto"] {
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+
+/* 5. Dark Mode Modal Buttons, Native Date/Month Icons & Modal Scroll */
+body:not(.theme-light) #app-modal-backdrop .btn-outline {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #E2E8F0 !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+}
+body:not(.theme-light) #app-modal-backdrop .btn-outline:hover {
+  background: rgba(255, 255, 255, 0.15) !important;
+  color: #FFFFFF !important;
+  border-color: rgba(255, 255, 255, 0.35) !important;
+}
+body:not(.theme-light) #btn-compact-logout {
+  background: rgba(239, 68, 68, 0.14) !important;
+  color: #FCA5A5 !important;
+  border-color: rgba(239, 68, 68, 0.35) !important;
+}
+body:not(.theme-light) #btn-compact-logout:hover {
+  background: rgba(239, 68, 68, 0.25) !important;
+  color: #FFFFFF !important;
+  border-color: rgba(239, 68, 68, 0.55) !important;
+}
+body:not(.theme-light) input[type="date"],
+body:not(.theme-light) input[type="month"],
+body:not(.theme-light) input[type="time"] {
+  color-scheme: dark;
+}
+body:not(.theme-light) #app-modal-backdrop select option,
+body:not(.theme-light) .smoky-dashboard-root select option {
+  background: #141A29;
+  color: #FFFFFF;
+}
+#app-modal-backdrop .modal-body {
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+/* 6. Compact Profile Role Badges (WCAG AA Light Mode & No-Wrap) */
+#app-modal-backdrop span[style*="rgba(239,68,68"],
+#app-modal-backdrop span[style*="rgba(59,130,246"],
+#app-modal-backdrop span[style*="rgba(52,211,153"] {
+  white-space: nowrap !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px;
+  flex-shrink: 0 !important;
+}
+.theme-light #app-modal-backdrop span[style*="color: #EF4444"][style*="rgba(239,68,68"],
+.theme-light #app-modal-backdrop span[style*="color:#EF4444"][style*="rgba(239,68,68"] {
+  background: #FEE2E2 !important;
+  color: #B91C1C !important;
+  border-color: #FCA5A5 !important;
+  white-space: nowrap !important;
+}
+
+/* 7. Desktop 1280px & Mobile 390px Overflow Guards */
+.smoky-topbar-right button {
+  white-space: nowrap;
+}
+.staff-contact-row,
+#widget-users-list > div,
+.announcement-widget-row,
+.parcel-widget-row {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+@media (max-width: 768px) {
+  .staff-contact-row,
+  #widget-users-list > div {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .smoky-card code,
+  .smoky-card a,
+  .smoky-card [style*="SUPABASE"],
+  .smoky-card [style*="supabase"] {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+}
+
 
 
 

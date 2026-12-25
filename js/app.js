@@ -310,10 +310,10 @@ export function openCompactProfileModal() {
   const isAdmin = currentUser.role === 'admin';
   const isStaff = currentUser.role === 'staff';
   const roleBadge = isAdmin
-    ? '<span style="font-size: 0.65rem; font-weight: 700; padding: 2px 8px; border-radius: 9999px; background: rgba(239,68,68,0.18); color: #EF4444; border: 1px solid rgba(239,68,68,0.3);">👑 Admin</span>'
+    ? '<span style="display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex-shrink: 0; font-size: 0.65rem; font-weight: 700; padding: 2px 8px; border-radius: 9999px; background: rgba(239,68,68,0.18); color: #EF4444; border: 1px solid rgba(239,68,68,0.3);">👑 Admin</span>'
     : (isStaff
-      ? '<span style="font-size: 0.65rem; font-weight: 700; padding: 2px 8px; border-radius: 9999px; background: rgba(59,130,246,0.18); color: #3B82F6; border: 1px solid rgba(59,130,246,0.3);">🛠️ Staff</span>'
-      : `<span style="font-size: 0.65rem; font-weight: 700; padding: 2px 8px; border-radius: 9999px; background: rgba(52,211,153,0.18); color: #10B981; border: 1px solid rgba(52,211,153,0.3);">🏠 ห้อง ${currentUser.room || '-'}</span>`);
+      ? '<span style="display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex-shrink: 0; font-size: 0.65rem; font-weight: 700; padding: 2px 8px; border-radius: 9999px; background: rgba(59,130,246,0.18); color: #3B82F6; border: 1px solid rgba(59,130,246,0.3);">🛠️ Staff</span>'
+      : `<span style="display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; flex-shrink: 0; font-size: 0.65rem; font-weight: 700; padding: 2px 8px; border-radius: 9999px; background: rgba(52,211,153,0.18); color: #10B981; border: 1px solid rgba(52,211,153,0.3);">🏠 ห้อง ${currentUser.room || '-'}</span>`);
 
   const body = `
     <div style="display: flex; flex-direction: column; gap: 14px;">
