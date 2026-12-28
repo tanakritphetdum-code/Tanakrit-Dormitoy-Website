@@ -10,7 +10,7 @@ let cachedBookings = [];
 
 export const DEFAULT_BOOKINGS = [];
 
-const BOOKING_NOTIFY_EMAIL = 'Tanakritphetdum@gmail.com';
+const BOOKING_NOTIFY_TOKEN = '536675b4130c1f50e6182d4785731368';
 
 // ส่งอีเมลแจ้งเตือนผู้จัดการหอพักผ่าน FormSubmit AJAX API (non-blocking)
 async function sendBookingEmailNotification(booking) {
@@ -38,7 +38,7 @@ async function sendBookingEmailNotification(booking) {
     'เวลาที่ส่งข้อมูล': submittedAt
   };
 
-  const res = await fetch(`https://formsubmit.co/ajax/${BOOKING_NOTIFY_EMAIL}`, {
+  const res = await fetch(`https://formsubmit.co/ajax/${BOOKING_NOTIFY_TOKEN}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -186,12 +186,12 @@ export function openBookingModal(preselectedType = '') {
         body: `
           <div style="text-align:center; padding: 20px 10px;">
             <div style="font-size: 3rem; margin-bottom: 12px;">✅</div>
-            <h3 style="color:#0F172A; margin-bottom: 8px;">รับข้อมูลการจองเรียบร้อยแล้ว</h3>
-            <p style="color:#475569; line-height: 1.6; margin-bottom: 16px;">
-              รหัสการจองของคุณคือ: <strong style="color:#2563EB; font-size:1.15rem;">${bookingId}</strong><br>
-              เจ้าหน้าที่หอพักชายธนกฤษฎ์จะติดต่อกลับผ่านเบอร์ <strong>${phone}</strong> เพื่อยืนยันห้องพักและขั้นตอนเข้าพักโดยเร็วที่สุดครับ
+            <h3 class="bk-success-title">รับข้อมูลการจองเรียบร้อยแล้ว</h3>
+            <p class="bk-success-desc">
+              รหัสการจองของคุณคือ: <strong class="bk-success-code">${bookingId}</strong><br>
+              เจ้าหน้าที่หอพักชายธนกฤษฎ์จะติดต่อกลับผ่านเบอร์ <strong class="bk-success-phone">${phone}</strong> เพื่อยืนยันห้องพักและขั้นตอนเข้าพักโดยเร็วที่สุดครับ
             </p>
-            <div style="font-size:0.85rem; background:#F8FAFC; border: 1px solid #E2E8F0; padding:12px; border-radius:8px; color:#334155;">
+            <div class="bk-success-contact">
               📞 ติดต่อด่วน: <strong>086-946-1654 (นายธนกฤษฎ์ เพชรดำ ผู้จัดการหอพัก)</strong> หรือ Line: <strong>Tonyeiei</strong>
             </div>
           </div>

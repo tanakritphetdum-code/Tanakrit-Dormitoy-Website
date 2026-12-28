@@ -4908,6 +4908,65 @@ body:not(.theme-light) .smoky-dashboard-root select option {
   }
 }
 
+/* 8. Booking Success Modal (Dark & Light Mode) */
+.bk-success-title,
+#app-modal-backdrop .bk-success-title {
+  color: #FFFFFF;
+  font-size: 1.2rem;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+.bk-success-desc,
+#app-modal-backdrop .bk-success-desc {
+  color: #CBD5E1;
+  font-size: 0.92rem;
+  line-height: 1.65;
+  margin-bottom: 16px;
+}
+.bk-success-code,
+#app-modal-backdrop .bk-success-code {
+  color: #60A5FA;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.bk-success-phone,
+#app-modal-backdrop .bk-success-phone {
+  color: #FFFFFF;
+  font-weight: 700;
+}
+.bk-success-contact,
+#app-modal-backdrop .bk-success-contact {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #E2E8F0;
+  border-radius: 10px;
+  padding: 12px;
+  font-size: 0.85rem;
+}
+
+.theme-light .bk-success-title,
+.theme-light #app-modal-backdrop .bk-success-title {
+  color: #0F172A !important;
+}
+.theme-light .bk-success-desc,
+.theme-light #app-modal-backdrop .bk-success-desc {
+  color: #334155 !important;
+}
+.theme-light .bk-success-code,
+.theme-light #app-modal-backdrop .bk-success-code {
+  color: #2563EB !important;
+}
+.theme-light .bk-success-phone,
+.theme-light #app-modal-backdrop .bk-success-phone {
+  color: #0F172A !important;
+}
+.theme-light .bk-success-contact,
+.theme-light #app-modal-backdrop .bk-success-contact {
+  background: #F8FAFC !important;
+  border: 1px solid #E2E8F0 !important;
+  color: #334155 !important;
+}
+
 
 
 
